@@ -11,8 +11,8 @@
       height: 30px;
       background: #050508;
       border-radius: 20px;
-      border: 1.5px solid #00f0ff;
-      box-shadow: 0 4px 18px rgba(0, 240, 255, 0.35);
+      border: 1.8px solid #00f0ff;
+      box-shadow: 0 4px 18px rgba(0, 240, 255, 0.45);
       transition: width 0.36s cubic-bezier(0.34, 1.56, 0.64, 1), height 0.36s cubic-bezier(0.34, 1.56, 0.64, 1), border-radius 0.36s ease;
       overflow: hidden;
       display: flex;
@@ -87,15 +87,41 @@
     const btnTorch = document.getElementById('btnTorch');
     const btnTimer = document.getElementById('btnTimer');
 
-    const neonColors = ['#00f0ff', '#ff2a55', '#00ff88', '#ffbe0b'];
-    let colorIdx = 0;
+    // Режимы: 'rgb' (плавный перелив) + фиксированные неоновые цвета
+    const modes = ['rgb', '#00f0ff', '#ff2a55', '#00ff88', '#ffbe0b'];
+    let modeIdx = 0;
+    let hue = 180;
+
     window.nextTheme = () => {
-      colorIdx = (colorIdx + 1) % neonColors.length;
-      const c = neonColors[colorIdx];
-      island.style.borderColor = c;
-      island.style.boxShadow = `0 4px 18px ${c}55`;
-      bars.forEach(b => b.style.background = c);
+      modeIdx = (modeIdx + 1) % modes.length;
+      if (modes[modeIdx] !== 'rgb') {
+        const c = modes[modeIdx];
+        island.style.borderColor = c;
+        island.style.boxShadow = `0 4px 18px ${c}66`;
+        bars.forEach(b => b.style.background = c);
+      }
     };
+
+    // Плавный 144 FPS цикл переливающегося RGB-неона
+    let lastTime = performance.now();
+    function animateNeon(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      if (modes[modeIdx] === 'rgb') {
+        hue = (hue + dt * 65) % 360;
+        const mainColor = `hsl(${hue.toFixed(1)}, 100%, 55%)`;
+        const glowColor = `hsla(${hue.toFixed(1)}, 100%, 55%, 0.55)`;
+        island.style.borderColor = mainColor;
+        island.style.boxShadow = `0 4px 20px ${glowColor}`;
+        bars.forEach((b, idx) => {
+          const barHue = (hue + idx * 18) % 360;
+          b.style.background = `hsl(${barHue.toFixed(1)}, 100%, 60%)`;
+        });
+      }
+      requestAnimationFrame(animateNeon);
+    }
+    requestAnimationFrame(animateNeon);
 
     let isExpanded = false, collapseTimer = null;
     function setOpen(open) {
