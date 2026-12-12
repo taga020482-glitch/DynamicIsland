@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: transparent !important; display: flex; justify-content: center; align-items: flex-start; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    #island {
+      width: 132px;
+      height: 30px;
+      background: #050508;
+      border-radius: 20px;
+      border: 1.5px solid #00f0ff;
+      box-shadow: 0 4px 18px rgba(0, 240, 255, 0.35);
+      transition: width 0.36s cubic-bezier(0.34, 1.56, 0.64, 1), height 0.36s cubic-bezier(0.34, 1.56, 0.64, 1), border-radius 0.36s ease;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 0 12px;
+      color: #fff;
+      cursor: pointer;
+    }
+    #island.expanded {
+      width: 96%;
+      height: 82px;
+      border-radius: 26px;
+      padding: 10px 16px;
+    }
+    .compact-row {
+      width: 100%;
+      height: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .eq { display: flex; align-items: center; gap: 2px; height: 14px; }
+    .bar { width: 2.5px; height: 4px; background: #00f0ff; border-radius: 2px; transition: height 0.12s ease; }
+    .expanded-panel {
+      display: none;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    #island.expanded .expanded-panel { display: flex; }
+    .btn {
+      flex: 1;
+      height: 32px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 14px;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .btn.active { background: #00f0ff; color: #000; }
+  </style>
+</head>
+<body>
+  <div id="island">
+    <div class="compact-row">
+      <span id="leftTxt">⚡ 100%</span>
+      <div class="eq" id="eqBox">
+        <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+      </div>
+    </div>
+    <div class="expanded-panel" id="panel">
+      <div class="btn" id="btnTorch">🔦 Свет</div>
+      <div class="btn" id="btnPlay">⏯ Музыка</div>
+      <div class="btn" id="btnNext">⏭ След.</div>
+      <div class="btn" id="btnTimer">⏱ 00:00</div>
+    </div>
+  </div>
+
+  <script>
+    const island = document.getElementById('island');
+    const leftTxt = document.getElementById('leftTxt');
+    const bars = document.querySelectorAll('.bar');
+    const btnTorch = document.getElementById('btnTorch');
+    const btnTimer = document.getElementById('btnTimer');
+
+    const neonColors = ['#00f0ff', '#ff2a55', '#00ff88', '#ffbe0b'];
+    let colorIdx = 0;
+    window.nextTheme = () => {
+      colorIdx = (colorIdx + 1) % neonColors.length;
+      const c = neonColors[colorIdx];
+      island.style.borderColor = c;
+      island.style.boxShadow = `0 4px 18px ${c}55`;
+      bars.forEach(b => b.style.background = c);
+    };
+
+    let isExpanded = false, collapseTimer = null;
+    function setOpen(open) {
+      isExpanded = open;
+      if (open) {
+        window.AndroidIsland?.setExpanded(true);
+        setTimeout(() => island.classList.add('expanded'), 20);
+        clearTimeout(collapseTimer);
+        collapseTimer = setTimeout(() => setOpen(false), 6500);
+      } else {
+        island.classList.remove('expanded');
+        setTimeout(() => window.AndroidIsland?.setExpanded(false), 340);
+      }
+    }
+
+    island.addEventListener('click', (e) => {
+      if (e.target.closest('.btn')) {
+        clearTimeout(collapseTimer);
+        collapseTimer = setTimeout(() => setOpen(false), 6500);
+        return;
+      }
+      setOpen(!isExpanded);
+    });
+
+    btnTorch.addEventListener('click', () => window.AndroidIsland?.toggleTorch());
+    document.getElementById('btnPlay').addEventListener('click', () => window.AndroidIsland?.mediaKey(85));
+    document.getElementById('btnNext').addEventListener('click', () => window.AndroidIsland?.mediaKey(87));
+
+    window.setTorchState = (on) => {
+      btnTorch.classList.toggle('active', on);
+      btnTorch.textContent = on ? '🔦 ВКЛ' : '🔦 Свет';
+    };
+
+    let timerRunning = false, timerSec = 0;
+    btnTimer.addEventListener('click', () => {
+      if (!timerRunning) { timerRunning = true; }
+      else { timerRunning = false; timerSec = 0; btnTimer.textContent = '⏱ 00:00'; }
+    });
+    setInterval(() => {
+      if (timerRunning) {
+        timerSec++;
+        const m = String(Math.floor(timerSec / 60)).padStart(2, '0');
+        const s = String(timerSec % 60).padStart(2, '0');
+        btnTimer.textContent = `⏱ ${m}:${s}`;
+      }
+    }, 1000);
+
+    let musicPlaying = false, batLvl = 100, charging = false, chargeFlash = 0;
+    window.triggerCharge = (lvl, watts) => {
+      chargeFlash = 4;
+      leftTxt.textContent = `⚡ ${lvl}% (${watts}W)`;
+      setOpen(true);
+    };
+
+    window.updateState = (lvl, isChg, isMus) => {
+      batLvl = lvl; charging = isChg; musicPlaying = isMus;
+      if (chargeFlash > 0) { chargeFlash--; return; }
+      if (timerRunning) {
+        leftTxt.textContent = btnTimer.textContent;
+      } else {
+        leftTxt.textContent = isChg ? `⚡ ${lvl}%` : `${lvl}%`;
+      }
+    };
+
+    setInterval(() => {
+      bars.forEach((b, i) => {
+        if (musicPlaying || charging) {
+          b.style.height = (4 + Math.random() * 11) + 'px';
+        } else {
+          b.style.height = (i % 2 === 0 ? 5 : 3) + 'px';
+        }
+      });
+    }, 140);
+  </script>
+</body>
+</html>
